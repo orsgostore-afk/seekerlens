@@ -1,0 +1,11 @@
+{
+  "name": "seekerlens-coingecko-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-key-leak CoinGecko edge proxy & Seeker Genesis Token (SGT) cryptographic verifier for SeekerLens",
+  "scripts": {
+    "start": "node src/node-server.mjs",
+    "deploy:cf": "npx wrangler deploy"
+  }
+}

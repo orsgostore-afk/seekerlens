@@ -3,8 +3,10 @@ import { Cluster } from '@/components/cluster/cluster'
 import { ClusterNetwork } from '@/components/cluster/cluster-network'
 
 export class AppConfig {
-  static name = 'seekerlens'
-  static uri = 'https://example.com'
+  static name = 'SeekerLens'
+  // MWA app identity URI (must be absolute https). Shown by the wallet during authorization.
+  static uri = 'https://github.com/orsgostore-afk/seekerlens'
+  // Devnet first: judges can test the full connect + sign flow with the Fake Wallet at zero cost.
   static clusters: Cluster[] = [
     {
       id: 'solana:devnet',
@@ -13,10 +15,10 @@ export class AppConfig {
       network: ClusterNetwork.Devnet,
     },
     {
-      id: 'solana:testnet',
-      name: 'Testnet',
-      endpoint: clusterApiUrl('testnet'),
-      network: ClusterNetwork.Testnet,
+      id: 'solana:mainnet',
+      name: 'Mainnet',
+      endpoint: clusterApiUrl('mainnet-beta'),
+      network: ClusterNetwork.Mainnet,
     },
   ]
 }

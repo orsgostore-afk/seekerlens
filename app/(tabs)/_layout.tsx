@@ -1,31 +1,45 @@
 import { Tabs } from 'expo-router'
 import React from 'react'
-import { UiIconSymbol } from '@/components/ui/ui-icon-symbol'
+import MaterialIcons from '@expo/vector-icons/MaterialIcons'
+import { C } from '@/components/seekerlens/theme'
 
 export default function TabLayout() {
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      {/* The index redirects to the account screen */}
-      <Tabs.Screen name="index" options={{ tabBarItemStyle: { display: 'none' } }} />
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: C.green,
+        tabBarInactiveTintColor: C.textMute,
+        tabBarStyle: { backgroundColor: '#0A0F18', borderTopColor: '#1A2434' },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ href: null }} />
       <Tabs.Screen
-        name="account"
+        name="scan"
         options={{
-          title: 'Account',
-          tabBarIcon: ({ color }) => <UiIconSymbol size={28} name="wallet.pass.fill" color={color as string} />,
+          title: 'Scan',
+          tabBarIcon: ({ color }) => <MaterialIcons size={26} name="qr-code-scanner" color={color as string} />,
+        }}
+      />
+      <Tabs.Screen
+        name="radar"
+        options={{
+          title: 'Radar',
+          tabBarIcon: ({ color }) => <MaterialIcons size={26} name="radar" color={color as string} />,
+        }}
+      />
+      <Tabs.Screen
+        name="pay"
+        options={{
+          title: 'Pay POS',
+          tabBarIcon: ({ color }) => <MaterialIcons size={26} name="point-of-sale" color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
-          tabBarIcon: ({ color }) => <UiIconSymbol size={28} name="gearshape.fill" color={color as string} />,
-        }}
-      />
-      <Tabs.Screen
-        name="demo"
-        options={{
-          title: 'Demo',
-          tabBarIcon: ({ color }) => <UiIconSymbol size={28} name="ladybug.fill" color={color as string} />,
+          title: 'Seeker ID',
+          tabBarIcon: ({ color }) => <MaterialIcons size={26} name="verified-user" color={color as string} />,
         }}
       />
     </Tabs>

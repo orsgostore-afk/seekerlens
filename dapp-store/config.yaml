@@ -1,0 +1,48 @@
+# Solana Mobile dApp Store Publishing Configuration Template
+# Ready for `npx @solana-mobile/dapp-store-cli validate` & release submission.
+
+publisher:
+  name: SeekerLens Labs
+  website: https://github.com/orsgostore-afk/seekerlens
+  email: builders@seekerlens.app
+  support_email: support@seekerlens.app
+
+app:
+  name: SeekerLens
+  address: ''
+  android_package: com.seekerlens.app
+  urls:
+    license_url: https://github.com/orsgostore-afk/seekerlens/blob/main/LICENSE
+    copyright_url: https://github.com/orsgostore-afk/seekerlens
+    privacy_policy_url: https://github.com/orsgostore-afk/seekerlens/blob/main/README.md
+    website: https://github.com/orsgostore-afk/seekerlens
+  media:
+    - purpose: icon
+      uri: ../assets/images/icon.png
+
+release:
+  address: ''
+  media:
+    - purpose: icon
+      uri: ../assets/images/icon.png
+  files:
+    - purpose: install
+      uri: ../android/app/build/outputs/apk/release/app-release.apk
+  catalog:
+    en-US:
+      name: SeekerLens
+      short_description: Camera QR token safety radar & multi-fiat Solana Pay POS powered by CoinGecko.
+      long_description: |
+        SeekerLens turns your Solana Seeker into an instant pocket risk scanner and multi-fiat Tap/QR-to-Pay terminal.
+        Point your camera at any Solana token QR or Solana Pay request to inspect live CoinGecko DEX liquidity,
+        GT Trust Score, pool OHLCV charts, and on-chain SPL Mint/Freeze authority controls before signing via Mobile Wallet Adapter.
+      new_in_version: Initial v1.0.0 release for Solana Seeker with SGT & $SKR verification.
+      saga_features: Native camera QR scanner, tactile haptic risk alerts, Mobile Wallet Adapter signing, Seeker Genesis Token (SGT) & $SKR ecosystem perks.
+
+solana_mobile_dapp_publisher_portal:
+  google_store_package: ''
+  testing_instructions: |
+    1. Open SeekerLens (defaults to Devnet for instant testing with Fake Wallet or Seed Vault Wallet).
+    2. Tap "Scan" to point camera at any Solana QR or tap a 1-Tap Preset ($SKR, JUP, BONK, Cafe Pay QR).
+    3. Review live CoinGecko liquidity, GT Score, OHLCV chart, and on-chain mint authority verdict, then tap "Anchor Safety Audit On-Chain (MWA)" to connect and sign.
+    4. Switch to "Pay POS" to price an order in local fiat (USD/THB/EUR/SGD) and settle via Mobile Wallet Adapter.

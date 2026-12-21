@@ -1,22 +1,32 @@
 {
   "expo": {
-    "name": "seekerlens",
+    "name": "SeekerLens",
     "slug": "seekerlens",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "seekerlens",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "SeekerLens uses your camera to scan Solana token QR codes and Solana Pay merchant requests."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#070B12"
       },
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
-      "package": "com.anonymous.seekerlens"
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "package": "com.seekerlens.app"
     },
     "web": {
       "bundler": "metro",
@@ -24,6 +34,19 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/with-solana-mwa-queries",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow SeekerLens to scan Solana token QR codes and Solana Pay payment requests."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#14F195"
+        }
+      ],
       [
         "expo-dev-client",
         {
@@ -37,9 +60,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#070B12",
           "dark": {
-            "backgroundColor": "#000000",
+            "backgroundColor": "#070B12",
             "image": "./assets/images/splash-icon.png"
           },
           "image": "./assets/images/splash-icon.png",

@@ -1,0 +1,7 @@
+name = "seekerlens-coingecko-proxy"
+main = "src/worker.mjs"
+compatibility_date = "2026-01-01"
+
+# IMPORTANT: Never store API keys in wrangler.toml or commit them to Git.
+# Set your CoinGecko key securely via Cloudflare Worker secrets:
+#   npx wrangler secret put COINGECKO_API_KEY

@@ -1,0 +1,93 @@
+name: Build & Release SeekerLens Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional tag name to publish a GitHub Release (e.g. v1.0.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-build-apk:
+    name: Verify Security & Compile Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_PROXY_URL: ${{ vars.EXPO_PUBLIC_PROXY_URL || 'https://seekerlens-coingecko-proxy.seekerlens.workers.dev' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up JDK 17 (Android Gradle requirement)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK & Gradle Cache
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript, ESLint & Zero-Key Cryptographic Audit
+        run: |
+          ./node_modules/.bin/tsc --noEmit
+          ./node_modules/.bin/eslint .
+          node scripts/verify-production.mjs
+
+      - name: Generate native Android project (Expo Prebuild)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compile Android Release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Rename release APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk SeekerLens-release.apk
+          ls -lh SeekerLens-release.apk
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeekerLens-Android-APK
+          path: SeekerLens-release.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release (on tag push or manual release_tag)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: SeekerLens ${{ github.event.inputs.release_tag || github.ref_name }} (Solana Seeker Android APK)
+          generate_release_notes: true
+          files: SeekerLens-release.apk

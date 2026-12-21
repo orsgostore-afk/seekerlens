@@ -1,20 +1,27 @@
 import { PropsWithChildren } from 'react'
-import { DarkTheme as AppThemeDark, DefaultTheme as AppThemeLight, ThemeProvider } from 'expo-router'
-import { useColorScheme } from 'react-native'
+import { DarkTheme, ThemeProvider } from 'expo-router'
+
+// SeekerLens ships a single, high-contrast dark theme tuned for the Seeker OLED display.
+const SeekerDarkTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: '#070B12',
+    card: '#0A0F18',
+    border: '#1A2434',
+    primary: '#14F195',
+    text: '#F5F8FC',
+  },
+}
 
 export function useAppTheme() {
-  const colorScheme = useColorScheme()
-  const isDark = colorScheme === 'dark'
-  const theme = isDark ? AppThemeDark : AppThemeLight
   return {
-    colorScheme,
-    isDark,
-    theme,
+    colorScheme: 'dark' as const,
+    isDark: true,
+    theme: SeekerDarkTheme,
   }
 }
 
 export function AppTheme({ children }: PropsWithChildren) {
-  const { theme } = useAppTheme()
-
-  return <ThemeProvider value={theme}>{children}</ThemeProvider>
+  return <ThemeProvider value={SeekerDarkTheme}>{children}</ThemeProvider>
 }
