@@ -7,6 +7,8 @@
 
 **SeekerLens** turns any Solana Seeker or Android device into a native **camera QR risk scanner, forensic DEX orderflow analyzer, in-app Jupiter swap terminal, and multi-fiat Solana Pay point-of-sale**.
 
+![SeekerLens Live Token X-Ray](./docs/screenshots/token-xray.png)
+
 Point your camera at any Solana token QR code, DEX link, wallet QR, or merchant payment request in the physical world to inspect live **CoinGecko Onchain DEX liquidity, wash-trade / sell-pressure forensics, and Solana SPL mint authorities** *before* your wallet ever signs.
 
 ---

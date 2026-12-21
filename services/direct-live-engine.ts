@@ -19,7 +19,10 @@ import type {
 } from '@/services/coingecko-service'
 
 const TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
-const MAINNET_RPC = 'https://api.mainnet-beta.solana.com'
+const MAINNET_RPCS = [
+  'https://solana-rpc.publicnode.com',
+  'https://api.mainnet-beta.solana.com',
+]
 const GT_BASE = 'https://api.geckoterminal.com/api/v2'
 const CG_PUBLIC_BASE = 'https://api.coingecko.com/api/v3'
 
@@ -541,15 +544,23 @@ export async function directFetchFiatRates(customMint?: string): Promise<RatesPa
 }
 
 async function solanaRpc<T>(method: string, params: unknown[]): Promise<T> {
-  const res = await fetch(MAINNET_RPC, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  })
-  if (!res.ok) throw new Error(`Solana RPC HTTP ${res.status}`)
-  const body = (await res.json()) as { result: T; error?: { message?: string } }
-  if (body.error) throw new Error(body.error.message || 'Solana RPC error')
-  return body.result
+  let lastErr: unknown = null
+  for (const rpcUrl of MAINNET_RPCS) {
+    try {
+      const res = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      })
+      if (!res.ok) throw new Error(`Solana RPC HTTP ${res.status}`)
+      const body = (await res.json()) as { result: T; error?: { message?: string } }
+      if (body.error) throw new Error(body.error.message || 'Solana RPC error')
+      return body.result
+    } catch (err) {
+      lastErr = err
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('Solana RPC unavailable')
 }
 
 interface ParsedTokenAccountItem {

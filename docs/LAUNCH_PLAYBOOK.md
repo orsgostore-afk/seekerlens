@@ -38,12 +38,20 @@ This guide turns your single flagship **SeekerLens** build into high-probability
 
 ---
 
-## Step 2: Win `Build Station: Winter Challenge | Race Updates` (`100 USDC` Top-5 Target)
+## Step 2: Win `Build Station: Winter Challenge` ($10,000 Race to Olympia + $1,000 Race Updates = $11,000 Pool)
 
-**Why this wins:** Judges score **30% Evidence of Progress + 30% Useful Learning + 20% Honest Reflection + 10% Clear Communication + 10% STVN Session Participation** (views/followers = 0%). Most entrants post casual vlogs; posting 3 crisp engineering screen-recordings (< 2 min each, English subtitles) of a working native Solana Mobile APK puts you immediately in the top tier.
+**Why this wins:** Entering the Winter Challenge qualifies SeekerLens for **BOTH** the **$10,000 USDC Race to Olympia Hackathon** ($7,000 Open Track + $1,000 Developer Tooling + $1,000 Best Integration, closing **Jan 16, 2027**) **AND** the **$1,000 USDC Race Updates Bounty** on Superteam Earn (15 winners, closing **Jan 19, 2027**, **0% social-view weighting** — 30% Evidence of Progress + 30% Useful Learning + 20% Honest Reflection + 10% Clear Communication + 10% Workshop Participation).
 
-1. **Eligibility step (takes 5 minutes):**
-   - Register SeekerLens at `https://vn.superteam.fun/winter-challenge/` **OR** join 1 online Winter Challenge Luma workshop/office-hours session and note the session date.
+1. **Immediate Eligibility Registration (takes 3 minutes):**
+   - **Official Product Registration Form:** https://forms.gle/uyWChBzPfz81TL1z5 (from https://vn.superteam.fun/winter-challenge/)
+     - *Project Name:* `SeekerLens`
+     - *GitHub Repo:* `https://github.com/orsgostore-afk/seekerlens`
+     - *Live Demo:* `https://orsgostore-afk.github.io/seekerlens/`
+     - *Android Release APK:* `https://github.com/orsgostore-afk/seekerlens/releases/latest`
+   - **Online Luma Workshops (join at least 1 for the +10% participation bonus):**
+     - **Mon Dec 21, 8:00 PM (GMT+7, Online):** https://luma.com/1zw30qbh (*Build Your First On-Chain Data App with the Solscan API*)
+     - **Wed Dec 23, 7:30 PM (GMT+7, Online):** https://luma.com/p97oxv3q (*Build an AI-Powered Token Research Agent*)
+     - **Mon Dec 28, 8:00 PM (GMT+7, Online):** https://luma.com/ic5wj70m (*Near-Zero Latency Local RPC with Lantern*)
 2. **3 Ready-to-Record 90-Second Progress Episodes** (post on X tagging `@SuperteamVN` `@solana` `#WinterChallenge #RaceUpdates`):
 
 ### Episode 1 — Architecture & Zero-Key Mobile Security

@@ -18,7 +18,7 @@ import { toUint8Array } from 'js-base64'
 import { SPL_MEMO_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@/constants/seeker-tokens'
 import { OnChainMintAudit } from '@/services/coingecko-service'
 
-const MAINNET_READ_RPC = 'https://api.mainnet-beta.solana.com'
+const MAINNET_READ_RPC = 'https://solana-rpc.publicnode.com'
 const WSOL_MINT = 'So11111111111111111111111111111111111111112'
 const JUPITER_LITE_API = 'https://lite-api.jup.ag/swap/v1'
 
