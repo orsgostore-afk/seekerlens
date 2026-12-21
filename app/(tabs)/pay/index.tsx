@@ -18,7 +18,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-web3js'
 import { Keypair, PublicKey } from '@solana/web3.js'
 import QRCode from 'react-qr-code'
 import * as Haptics from 'expo-haptics'
-import Snackbar from 'react-native-snackbar'
+import { showToast } from '@/utils/notify'
 import { SeekerHeader } from '@/components/seekerlens/seeker-header'
 import { CoinGeckoAttribution } from '@/components/seekerlens/coingecko-attribution'
 import { C, S } from '@/components/seekerlens/theme'
@@ -369,10 +369,7 @@ function ChargePanel({
                   style={[S.btnGhost, { flex: 1 }]}
                   onPress={() => {
                     Clipboard.setString(invoice.uri)
-                    Snackbar.show({
-                      text: 'Copied Solana Pay URI',
-                      duration: Snackbar.LENGTH_SHORT,
-                    })
+                    showToast('Copied Solana Pay URI')
                   }}
                 >
                   <Text style={S.btnGhostText}>Copy URI</Text>
@@ -487,12 +484,11 @@ function PayPanel({
         explorerUrl: getExplorerUrl(`tx/${signature}`),
         createdAt: new Date().toISOString(),
       })
-      Snackbar.show({
-        text: airdroppedGas
+      showToast(
+        airdroppedGas
           ? 'Auto-funded Devnet gas & settled payment on Solana ✓'
           : 'Payment confirmed on Solana ✓',
-        duration: Snackbar.LENGTH_SHORT,
-      })
+      )
     },
     onError: (err) => showError('Payment failed', err),
   })

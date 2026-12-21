@@ -16,7 +16,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-web3js'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import MaterialIcons from '@expo/vector-icons/MaterialIcons'
-import Snackbar from 'react-native-snackbar'
+import { showToast } from '@/utils/notify'
 import { CoinGeckoAttribution } from '@/components/seekerlens/coingecko-attribution'
 import { OhlcvChart } from '@/components/seekerlens/ohlcv-chart'
 import { C, S, gradeColor, levelColor } from '@/components/seekerlens/theme'
@@ -130,12 +130,11 @@ export default function TokenXRayScreen() {
         explorerUrl: getExplorerUrl(`tx/${signature}`),
         createdAt: new Date().toISOString(),
       })
-      Snackbar.show({
-        text: airdroppedGas
+      showToast(
+        airdroppedGas
           ? 'Auto-funded Devnet gas + anchored audit receipt on Solana ✓'
           : 'Audit receipt anchored on Solana ✓',
-        duration: Snackbar.LENGTH_SHORT,
-      })
+      )
     },
     onError: (err) => showError('Could not anchor audit', err),
   })
@@ -174,13 +173,11 @@ export default function TokenXRayScreen() {
         explorerUrl: getExplorerUrl(`tx/${signature}`),
         createdAt: new Date().toISOString(),
       })
-      Snackbar.show({
-        text:
-          mode === 'MAINNET_JUPITER'
-            ? 'Jupiter swap confirmed on Solana Mainnet ✓'
-            : 'Jupiter-quoted swap simulation anchored on Devnet ✓',
-        duration: Snackbar.LENGTH_SHORT,
-      })
+      showToast(
+        mode === 'MAINNET_JUPITER'
+          ? 'Jupiter swap confirmed on Solana Mainnet ✓'
+          : 'Jupiter-quoted swap simulation anchored on Devnet ✓',
+      )
     },
     onError: (err) => showError('Swap execution failed', err),
   })
@@ -198,12 +195,12 @@ export default function TokenXRayScreen() {
       addedAt: new Date().toISOString(),
     })
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-    Snackbar.show({
-      text: granted
+    showToast(
+      granted
         ? `Watching ${token.symbol}: alert at +10% (${formatUsdPrice(token.priceUsd * 1.1)}) or -30% liquidity`
         : 'Saved to watchlist — enable notifications to receive alerts',
-      duration: Snackbar.LENGTH_LONG,
-    })
+      true,
+    )
   }
 
   async function handleShareReport() {

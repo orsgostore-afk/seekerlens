@@ -1,12 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { SupportedFiat } from '@/constants/seeker-tokens'
+import {
+  directFetchFiatRates,
+  directFetchRadar,
+  directFetchTokenXRay,
+  directFetchWalletXRay,
+  directVerifySeekerIdentity,
+} from '@/services/direct-live-engine'
 
 const STORAGE_PROXY_KEY = 'seekerlens:proxy_url'
 
-// Default edge proxy URL (overridable via EXPO_PUBLIC_PROXY_URL or in-app Seeker ID settings).
-// Zero CoinGecko API keys are ever stored or shipped inside the Android APK.
-export const DEFAULT_PROXY_URL =
-  process.env.EXPO_PUBLIC_PROXY_URL || 'http://10.0.2.2:8787'
+// Optional edge proxy URL. When empty (default standalone APK / web demo), SeekerLens runs its
+// built-in zero-key direct live engine against public endpoints with automatic burst pacing & SWR cache.
+export const DEFAULT_PROXY_URL = process.env.EXPO_PUBLIC_PROXY_URL || ''
 
 let runtimeProxyOverride: string | null = null
 
@@ -145,10 +151,12 @@ export interface RadarPayload {
   newPools: RadarPoolItem[]
 }
 
+export type SupportedFiatMap = Record<SupportedFiat | 'usd_24h_change', number>
+
 export interface RatesPayload {
   ok: boolean
   updatedAt: string
-  fiatRates: Record<string, Record<SupportedFiat | 'usd_24h_change', number>>
+  fiatRates: Record<string, SupportedFiatMap>
   skrMarket?: {
     mint: string
     priceUsd: number
@@ -209,6 +217,7 @@ export interface SeekerVerificationReceipt {
 export interface ProxyHealthStatus {
   ok: boolean
   service: string
+  mode?: 'EDGE_PROXY' | 'DIRECT_ZERO_KEY'
   version?: string
   keyConfigured: boolean
   cacheEntries: number
@@ -238,13 +247,30 @@ async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit, timeoutM
 }
 
 export async function checkProxyHealth(overrideUrl?: string): Promise<ProxyHealthStatus> {
-  const proxy = (overrideUrl || (await getConfiguredProxyUrl())).replace(/\/+$/, '')
-  return fetchJsonWithTimeout<ProxyHealthStatus>(`${proxy}/health`, undefined, 6000)
+  const proxy = (overrideUrl ?? (await getConfiguredProxyUrl())).trim().replace(/\/+$/, '')
+  if (!proxy) {
+    return {
+      ok: true,
+      service: 'seekerlens-direct-live-engine',
+      mode: 'DIRECT_ZERO_KEY',
+      keyConfigured: false,
+      cacheEntries: 0,
+    }
+  }
+  const status = await fetchJsonWithTimeout<ProxyHealthStatus>(`${proxy}/health`, undefined, 5000)
+  return { ...status, mode: 'EDGE_PROXY' }
 }
 
 export async function fetchRadarData(): Promise<RadarPayload> {
   const proxy = await getConfiguredProxyUrl()
-  return fetchJsonWithTimeout<RadarPayload>(`${proxy}/api/coingecko/radar`)
+  if (proxy) {
+    try {
+      return await fetchJsonWithTimeout<RadarPayload>(`${proxy}/api/coingecko/radar`, undefined, 7000)
+    } catch {
+      // Fall through to resilient built-in direct live engine
+    }
+  }
+  return directFetchRadar()
 }
 
 export async function fetchTokenXRay(
@@ -252,29 +278,53 @@ export async function fetchTokenXRay(
   timeframe: 'minute' | 'hour' | 'day' = 'hour',
 ): Promise<{ ok: boolean; updatedAt: string; token: TokenXRayData }> {
   const proxy = await getConfiguredProxyUrl()
-  return fetchJsonWithTimeout<{ ok: boolean; updatedAt: string; token: TokenXRayData }>(
-    `${proxy}/api/coingecko/token/${encodeURIComponent(mintAddress)}?timeframe=${timeframe}`,
-  )
+  if (proxy) {
+    try {
+      return await fetchJsonWithTimeout<{ ok: boolean; updatedAt: string; token: TokenXRayData }>(
+        `${proxy}/api/coingecko/token/${encodeURIComponent(mintAddress)}?timeframe=${timeframe}`,
+        undefined,
+        8000,
+      )
+    } catch {
+      // Fall through to resilient built-in direct live engine
+    }
+  }
+  return directFetchTokenXRay(mintAddress, timeframe)
 }
 
 export async function fetchFiatRates(customMint?: string): Promise<RatesPayload> {
   const proxy = await getConfiguredProxyUrl()
-  const qs = customMint ? `?mint=${encodeURIComponent(customMint)}` : ''
-  return fetchJsonWithTimeout<RatesPayload>(`${proxy}/api/coingecko/rates${qs}`)
+  if (proxy) {
+    try {
+      const qs = customMint ? `?mint=${encodeURIComponent(customMint)}` : ''
+      return await fetchJsonWithTimeout<RatesPayload>(`${proxy}/api/coingecko/rates${qs}`, undefined, 6000)
+    } catch {
+      // Fall through to resilient built-in direct live engine
+    }
+  }
+  return directFetchFiatRates(customMint)
 }
 
 export async function fetchWalletXRay(
   publicKey: string,
 ): Promise<{ ok: boolean; updatedAt: string; wallet: WalletXRayReport }> {
   const proxy = await getConfiguredProxyUrl()
-  return fetchJsonWithTimeout<{ ok: boolean; updatedAt: string; wallet: WalletXRayReport }>(
-    `${proxy}/api/wallet/xray`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ publicKey }),
-    },
-  )
+  if (proxy) {
+    try {
+      return await fetchJsonWithTimeout<{ ok: boolean; updatedAt: string; wallet: WalletXRayReport }>(
+        `${proxy}/api/wallet/xray`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ publicKey }),
+        },
+        8000,
+      )
+    } catch {
+      // Fall through to resilient built-in direct live engine
+    }
+  }
+  return directFetchWalletXRay(publicKey)
 }
 
 export async function verifySeekerIdentity(payload: {
@@ -283,11 +333,22 @@ export async function verifySeekerIdentity(payload: {
   signature: string
 }): Promise<SeekerVerificationReceipt> {
   const proxy = await getConfiguredProxyUrl()
-  return fetchJsonWithTimeout<SeekerVerificationReceipt>(`${proxy}/api/seeker/verify`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
+  if (proxy) {
+    try {
+      return await fetchJsonWithTimeout<SeekerVerificationReceipt>(
+        `${proxy}/api/seeker/verify`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        7000,
+      )
+    } catch {
+      // Fall through to direct on-chain SGT check
+    }
+  }
+  return directVerifySeekerIdentity(payload)
 }
 
 export type ParsedQrScan =

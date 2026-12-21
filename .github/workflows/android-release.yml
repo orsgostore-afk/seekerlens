@@ -2,7 +2,6 @@ name: Build & Release SeekerLens Android APK
 
 on:
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -24,7 +23,7 @@ jobs:
 
     env:
       EXPO_NO_TELEMETRY: '1'
-      EXPO_PUBLIC_PROXY_URL: ${{ vars.EXPO_PUBLIC_PROXY_URL || 'https://seekerlens-coingecko-proxy.seekerlens.workers.dev' }}
+      EXPO_PUBLIC_PROXY_URL: ${{ vars.EXPO_PUBLIC_PROXY_URL || '' }}
 
     steps:
       - name: Checkout repository

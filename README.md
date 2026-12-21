@@ -1,8 +1,9 @@
 # SeekerLens — Pocket Token Forensics & Multi-Asset Solana Pay POS for Solana Seeker
 
-> **Installable Android Release APK (`v1.0.0`):**
-> - **Direct APK Download:** https://github.com/orsgostore-afk/seekerlens/releases/download/v1.0.0/SeekerLens-release.apk
-> - **GitHub Release & SHA-256 Checksum:** https://github.com/orsgostore-afk/seekerlens/releases/tag/v1.0.0
+> **Try It Live & Install on Android / Solana Seeker:**
+> - **Live Interactive Web Preview:** https://orsgostore-afk.github.io/seekerlens/
+> - **Latest Standalone Android Release APK (`SeekerLens-release.apk`):** https://github.com/orsgostore-afk/seekerlens/releases/latest
+> - **Direct `v1.0.1` APK Download:** https://github.com/orsgostore-afk/seekerlens/releases/download/v1.0.1/SeekerLens-release.apk
 
 **SeekerLens** turns any Solana Seeker or Android device into a native **camera QR risk scanner, forensic DEX orderflow analyzer, in-app Jupiter swap terminal, and multi-fiat Solana Pay point-of-sale**.
 

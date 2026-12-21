@@ -17,7 +17,7 @@ import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { fromUint8Array } from 'js-base64'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
-import Snackbar from 'react-native-snackbar'
+import { showToast } from '@/utils/notify'
 import { SeekerHeader } from '@/components/seekerlens/seeker-header'
 import { CoinGeckoAttribution } from '@/components/seekerlens/coingecko-attribution'
 import { C, S } from '@/components/seekerlens/theme'
@@ -114,12 +114,12 @@ export default function SeekerIdScreen() {
       setVerification(receipt)
       await saveSeekerVerification(receipt)
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      Snackbar.show({
-        text: receipt.isSeekerGenesisHolder
+      showToast(
+        receipt.isSeekerGenesisHolder
           ? 'Verified Seeker Genesis Token (SGT) holder ✓'
           : 'Ed25519 wallet ownership verified cryptographically ✓',
-        duration: Snackbar.LENGTH_LONG,
-      })
+        true,
+      )
     },
     onError: (err) => showError('Seeker verification failed', err),
   })
@@ -139,7 +139,7 @@ export default function SeekerIdScreen() {
     onSuccess: async () => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       await queryClient.invalidateQueries({ queryKey: ['get-balance'] })
-      Snackbar.show({ text: 'Airdropped 0.5 Devnet SOL ✓', duration: Snackbar.LENGTH_SHORT })
+      showToast('Airdropped 0.5 Devnet SOL ✓')
     },
     onError: (err) => showError('Devnet airdrop rate-limited', err),
   })
@@ -148,7 +148,7 @@ export default function SeekerIdScreen() {
     await setConfiguredProxyUrl(proxyInput)
     await queryClient.invalidateQueries()
     void proxyHealth.refetch()
-    Snackbar.show({ text: 'Updated CoinGecko edge proxy URL', duration: Snackbar.LENGTH_SHORT })
+    showToast('Updated CoinGecko edge proxy URL')
   }
 
   const wReport = walletXRay.data?.wallet
@@ -385,7 +385,7 @@ export default function SeekerIdScreen() {
         {/* 4. Zero-Key Edge Proxy Health & Configuration */}
         <View style={S.card}>
           <View style={S.between}>
-            <Text style={S.h2}>Zero-Key CoinGecko Proxy</Text>
+            <Text style={S.h2}>Zero-Key Data Engine</Text>
             <Text
               style={{
                 color: proxyHealth.data?.ok ? C.green : C.amber,
@@ -394,13 +394,15 @@ export default function SeekerIdScreen() {
               }}
             >
               {proxyHealth.data?.ok
-                ? `Online · Cache (${proxyHealth.data.cacheEntries})`
+                ? proxyHealth.data.mode === 'DIRECT_ZERO_KEY'
+                  ? 'Direct Zero-Key Live ✓'
+                  : `Edge Proxy Online (${proxyHealth.data.cacheEntries}) ✓`
                 : 'Checking…'}
             </Text>
           </View>
           <Text style={S.dim}>
-            Your CoinGecko API key lives strictly on the backend proxy — zero secret bytes are bundled inside the
-            Android APK.
+            Works standalone out-of-the-box with zero embedded API keys, or attach your own Cloudflare Worker edge proxy
+            below for dedicated CoinGecko quota.
           </Text>
           <TextInput
             style={S.input}
