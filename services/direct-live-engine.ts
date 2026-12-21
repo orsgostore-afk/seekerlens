@@ -195,6 +195,7 @@ function parsePoolList(raw: Record<string, unknown>): RadarPoolItem[] {
 
 function summarizePoolTrades(
   rawTrades: Record<string, unknown>,
+  targetMint: string,
   reserveUsd = 0,
 ): TradeForensics | null {
   const rows = Array.isArray(rawTrades?.data)
@@ -211,10 +212,21 @@ function summarizePoolTrades(
   const uniqueWallets = new Set<string>()
   const recentTrades: RecentPoolTrade[] = []
   const whaleThreshold = Math.max(1_000, reserveUsd > 0 ? reserveUsd * 0.005 : 2_500)
+  const mintLower = targetMint.toLowerCase()
 
   for (const item of rows.slice(0, 60)) {
     const a = (item?.attributes as Record<string, unknown>) || {}
-    const kind: 'buy' | 'sell' = a.kind === 'sell' ? 'sell' : 'buy'
+    const fromAddr = String(a.from_token_address || '').toLowerCase()
+    const toAddr = String(a.to_token_address || '').toLowerCase()
+    // Determine true buy/sell relative to the scanned token (even when scanned token is the pool quote asset)
+    const kind: 'buy' | 'sell' =
+      toAddr === mintLower
+        ? 'buy'
+        : fromAddr === mintLower
+          ? 'sell'
+          : a.kind === 'sell'
+            ? 'sell'
+            : 'buy'
     const volUsd = Number(a.volume_in_usd || 0)
     const creator = String(a.tx_from_address || '')
     if (creator) uniqueWallets.add(creator)
@@ -230,15 +242,16 @@ function summarizePoolTrades(
     }
 
     if (recentTrades.length < 10) {
+      const boughtTarget = toAddr === mintLower || (toAddr !== mintLower && fromAddr !== mintLower && kind === 'buy')
       recentTrades.push({
         txHash: String(a.tx_hash || ''),
         kind,
         volumeUsd: volUsd,
         tokenAmount: Number(
-          kind === 'buy' ? a.to_token_amount || 0 : a.from_token_amount || 0,
+          boughtTarget ? a.to_token_amount || 0 : a.from_token_amount || 0,
         ),
         priceUsd: Number(
-          kind === 'buy' ? a.price_to_in_usd || 0 : a.price_from_in_usd || 0,
+          boughtTarget ? a.price_to_in_usd || 0 : a.price_from_in_usd || 0,
         ),
         maker: creator,
         timestamp: a.block_timestamp ? String(a.block_timestamp) : null,
@@ -385,7 +398,7 @@ export async function directFetchTokenXRay(
       }
     })
     .filter((p) => Boolean(p.address))
-    .sort((a, b) => b.reserveUsd + b.volume24hUsd * 0.5 - (a.reserveUsd + a.volume24hUsd * 0.5))
+    .sort((a, b) => b.volume24hUsd * 2 + b.reserveUsd * 0.25 - (a.volume24hUsd * 2 + a.reserveUsd * 0.25))
 
   const mVol = (mAttr.volume_usd as Record<string, unknown>) || {}
   const priceUsd = Number(mAttr.price_usd || 0)
@@ -395,7 +408,14 @@ export async function directFetchTokenXRay(
   const marketCapUsd = Number(mAttr.market_cap_usd || 0)
   const gtScore = iAttr.gt_score != null ? Number(iAttr.gt_score) : null
 
-  const activePool = topPools.find((p) => p.volume24hUsd > 0) || topPools[0]
+  const tokenSymUpper = String(mAttr.symbol || iAttr.symbol || '').toUpperCase()
+  const baseMatchedPool = topPools.find(
+    (p) =>
+      p.volume24hUsd > 1_000 &&
+      tokenSymUpper &&
+      p.name.toUpperCase().startsWith(`${tokenSymUpper} /`),
+  )
+  const activePool = baseMatchedPool || topPools.find((p) => p.volume24hUsd > 0) || topPools[0]
   const fallbackRelPool = mRelPools[0]?.id
     ? String(mRelPools[0].id).replace(/^solana_/, '')
     : null
@@ -432,7 +452,7 @@ export async function directFetchTokenXRay(
     }
 
     if (tradesRes.status === 'fulfilled') {
-      tradeForensics = summarizePoolTrades(tradesRes.value, reserveUsd)
+      tradeForensics = summarizePoolTrades(tradesRes.value, address, reserveUsd)
     }
   }
 

@@ -70,7 +70,7 @@ export default function RadarScreen() {
                   <Image source={{ uri: radar.data.skrToken.imageUrl }} style={styles.icon} />
                 ) : null}
                 <View>
-                  <Text style={styles.skrBadge}>SEEKER ECOSYSTEM</Text>
+                  <Text style={styles.skrBadge}>Seeker token</Text>
                   <Text style={S.h2}>$SKR · {radar.data.skrToken.name}</Text>
                 </View>
               </View>
@@ -85,7 +85,7 @@ export default function RadarScreen() {
 
         {watchlist.length > 0 && (
           <View style={S.card}>
-            <Text style={S.h2}>🔔 Your alerts</Text>
+            <Text style={S.h2}>Watched tokens</Text>
             {watchlist.map((w) => (
               <View key={w.mintAddress} style={styles.watchRow}>
                 <Pressable style={{ flex: 1 }} onPress={() => openToken(w.mintAddress)}>
@@ -110,8 +110,8 @@ export default function RadarScreen() {
         <View style={styles.segment}>
           {(['trending', 'new'] as const).map((k) => (
             <Pressable key={k} style={[styles.segBtn, tab === k && styles.segActive]} onPress={() => setTab(k)}>
-              <Text style={[styles.segText, tab === k && { color: C.green }]}>
-                {k === 'trending' ? '🔥 Trending pools' : '🆕 New pools (rug-risk zone)'}
+              <Text style={[styles.segText, tab === k && { color: C.text }]}>
+                {k === 'trending' ? 'Active pools' : 'New listings'}
               </Text>
             </Pressable>
           ))}
@@ -157,8 +157,8 @@ export default function RadarScreen() {
               <View style={styles.metaRow}>
                 <Text style={S.label}>Liq ${formatCompactNumber(p.reserveUsd)}</Text>
                 <Text style={S.label}>Vol ${formatCompactNumber(p.volume24hUsd)}</Text>
-                <Text style={[S.label, p.reserveUsd < 50_000 && { color: C.red }]}>
-                  {p.reserveUsd < 50_000 ? 'THIN LIQUIDITY' : 'X-Ray →'}
+                <Text style={[S.label, p.reserveUsd < 50_000 && { color: C.amber }]}>
+                  {p.reserveUsd < 50_000 ? 'Low depth' : 'Inspect →'}
                 </Text>
               </View>
             </Pressable>

@@ -16,7 +16,6 @@ import { useMobileWallet } from '@wallet-ui/react-native-web3js'
 import * as Haptics from 'expo-haptics'
 import { Image } from 'expo-image'
 import MaterialIcons from '@expo/vector-icons/MaterialIcons'
-import { showToast } from '@/utils/notify'
 import { CoinGeckoAttribution } from '@/components/seekerlens/coingecko-attribution'
 import { OhlcvChart } from '@/components/seekerlens/ohlcv-chart'
 import { C, S, gradeColor, levelColor } from '@/components/seekerlens/theme'
@@ -25,6 +24,7 @@ import { ClusterNetwork } from '@/components/cluster/cluster-network'
 import { prependReceipt, saveWatchlistItem } from '@/components/seekerlens/seeker-store'
 import { ensureNotificationPermission } from '@/hooks/use-price-alerts'
 import {
+  SafetyVerdict,
   computeSafetyVerdict,
   fetchTokenXRay,
   formatCompactNumber,
@@ -37,13 +37,22 @@ import {
   fetchOnChainMintAudit,
 } from '@/services/solana-mwa-actions'
 import { ellipsify } from '@/utils/ellipsify'
+import { showToast } from '@/utils/notify'
 import { showError } from '@/utils/show-error'
 
 const SWAP_PRESETS_SOL = [0.05, 0.1, 0.5]
+type DetailTab = 'checklist' | 'swap' | 'orderflow'
+
+function humanGradeLabel(grade: SafetyVerdict['grade']) {
+  if (grade === 'SAFE') return 'Low risk'
+  if (grade === 'CAUTION') return 'Needs review'
+  return 'High risk'
+}
 
 export default function TokenXRayScreen() {
   const { mint } = useLocalSearchParams<{ mint: string }>()
   const [timeframe, setTimeframe] = useState<'minute' | 'hour' | 'day'>('hour')
+  const [panel, setPanel] = useState<DetailTab>('checklist')
   const [swapSolAmount, setSwapSolAmount] = useState<number>(0.1)
   const { account, connect, connection, signAndSendTransaction } = useMobileWallet()
   const { selectedCluster, getExplorerUrl } = useCluster()
@@ -80,12 +89,11 @@ export default function TokenXRayScreen() {
         outputDecimals: tokenDecimals,
         solAmount: swapSolAmount,
       }),
-    enabled: Boolean(token && mint && !isWsol),
+    enabled: Boolean(token && mint && !isWsol && panel === 'swap'),
     staleTime: 15_000,
     retry: 1,
   })
 
-  // Tactile risk feedback: feel dangerous tokens before reading a single number
   useEffect(() => {
     if (!verdict || hapticFired.current || audit.isLoading) return
     hapticFired.current = true
@@ -124,24 +132,24 @@ export default function TokenXRayScreen() {
       await prependReceipt({
         signature,
         kind: 'SAFETY_AUDIT',
-        title: `${token?.symbol} audit · ${verdict?.score}/100`,
-        subtitle: `${verdict?.grade} · liq $${formatCompactNumber(token?.reserveUsd ?? 0)}`,
+        title: `${token?.symbol} check · ${verdict?.score}/100`,
+        subtitle: `${humanGradeLabel(verdict?.grade ?? 'CAUTION')} · liq $${formatCompactNumber(token?.reserveUsd ?? 0)}`,
         clusterName: selectedCluster.name,
         explorerUrl: getExplorerUrl(`tx/${signature}`),
         createdAt: new Date().toISOString(),
       })
       showToast(
         airdroppedGas
-          ? 'Auto-funded Devnet gas + anchored audit receipt on Solana ✓'
-          : 'Audit receipt anchored on Solana ✓',
+          ? 'Funded Devnet gas and saved note on Solana'
+          : 'Saved check receipt on Solana',
       )
     },
-    onError: (err) => showError('Could not anchor audit', err),
+    onError: (err) => showError('Could not save on-chain receipt', err),
   })
 
   const swapMutation = useMutation({
     mutationFn: async () => {
-      if (!token || !jupQuote.data) throw new Error('Jupiter quote not ready')
+      if (!token || !jupQuote.data) throw new Error('Quote not ready')
       const activeAccount = account ?? (await connect())
       if (!activeAccount) throw new Error('Wallet connection cancelled')
 
@@ -167,19 +175,19 @@ export default function TokenXRayScreen() {
         title:
           mode === 'MAINNET_JUPITER'
             ? `Swapped ${quote.inAmountSol} SOL → ${formatCompactNumber(quote.outAmountUi)} ${token?.symbol}`
-            : `Simulated ${quote.inAmountSol} SOL → ${formatCompactNumber(quote.outAmountUi)} ${token?.symbol}`,
-        subtitle: `Route: ${quote.routeLabels.join(' → ')}`,
+            : `Devnet swap test ${quote.inAmountSol} SOL → ${formatCompactNumber(quote.outAmountUi)} ${token?.symbol}`,
+        subtitle: `via ${quote.routeLabels.join(' → ')}`,
         clusterName: selectedCluster.name,
         explorerUrl: getExplorerUrl(`tx/${signature}`),
         createdAt: new Date().toISOString(),
       })
       showToast(
         mode === 'MAINNET_JUPITER'
-          ? 'Jupiter swap confirmed on Solana Mainnet ✓'
-          : 'Jupiter-quoted swap simulation anchored on Devnet ✓',
+          ? 'Swap confirmed on Solana'
+          : 'Devnet test swap recorded on-chain',
       )
     },
-    onError: (err) => showError('Swap execution failed', err),
+    onError: (err) => showError('Swap failed', err),
   })
 
   async function handleWatch() {
@@ -197,8 +205,8 @@ export default function TokenXRayScreen() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     showToast(
       granted
-        ? `Watching ${token.symbol}: alert at +10% (${formatUsdPrice(token.priceUsd * 1.1)}) or -30% liquidity`
-        : 'Saved to watchlist — enable notifications to receive alerts',
+        ? `Alert set for ${token.symbol} (+10% price or -30% liquidity)`
+        : 'Saved to watchlist — enable notifications for push alerts',
       true,
     )
   }
@@ -207,11 +215,9 @@ export default function TokenXRayScreen() {
     if (!token || !verdict) return
     await Share.share({
       message: [
-        `SeekerLens X-Ray: ${token.name} (${token.symbol})`,
-        `Safety Verdict: ${verdict.score}/100 (${verdict.grade})`,
-        `Price: ${formatUsdPrice(token.priceUsd)} | DEX Liquidity: $${formatCompactNumber(token.reserveUsd)}`,
+        `${token.name} (${token.symbol}) — ${humanGradeLabel(verdict.grade)} (${verdict.score}/100)`,
+        `Price: ${formatUsdPrice(token.priceUsd)} · Pool depth: $${formatCompactNumber(token.reserveUsd)}`,
         `Mint: ${token.address}`,
-        `Data provided by CoinGecko · Verified on Solana Seeker`,
       ].join('\n'),
     })
   }
@@ -222,15 +228,15 @@ export default function TokenXRayScreen() {
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
           <MaterialIcons name="arrow-back" size={22} color={C.text} />
         </Pressable>
-        <Text style={S.h2}>Token X-Ray</Text>
+        <Text style={S.h2}>{token ? token.symbol : 'Token check'}</Text>
         <View style={S.row}>
           {token && verdict && (
             <Pressable onPress={() => void handleShareReport()} hitSlop={10} style={styles.backBtn}>
-              <MaterialIcons name="ios-share" size={20} color={C.green} />
+              <MaterialIcons name="ios-share" size={20} color={C.textDim} />
             </Pressable>
           )}
           <Pressable onPress={() => void xray.refetch()} hitSlop={12} style={styles.backBtn}>
-            <MaterialIcons name="refresh" size={22} color={C.text} />
+            <MaterialIcons name="refresh" size={21} color={C.textDim} />
           </Pressable>
         </View>
       </View>
@@ -238,17 +244,17 @@ export default function TokenXRayScreen() {
       {xray.isLoading ? (
         <View style={styles.center}>
           <ActivityIndicator color={C.green} size="large" />
-          <Text style={S.dim}>Cross-checking CoinGecko DEX pools, trade tape & Solana mint authorities…</Text>
+          <Text style={S.dim}>Checking DEX pools and mint authorities…</Text>
         </View>
       ) : xray.isError || !token || !verdict ? (
         <View style={styles.center}>
           {audit.data?.isWalletAccount ? (
-            <View style={[S.card, { borderColor: C.purple, alignItems: 'center', width: '100%' }]}>
-              <MaterialIcons name="account-balance-wallet" size={42} color={C.purple} />
-              <Text style={S.h2}>Solana Wallet Address Detected</Text>
+            <View style={[S.card, { borderColor: C.border, alignItems: 'center', width: '100%' }]}>
+              <MaterialIcons name="account-balance-wallet" size={38} color={C.green} />
+              <Text style={S.h2}>Wallet address</Text>
               <Text style={[S.dim, { textAlign: 'center' }]}>
-                This QR code points to a Solana wallet rather than an SPL token mint. Inspect its full portfolio
-                valuation and token rug-hygiene score instead.
+                This QR code is a personal Solana wallet, not a token mint. Open wallet view to check its balances and
+                illiquid holdings.
               </Text>
               <Text style={S.mono}>{String(mint)}</Text>
               <Pressable
@@ -260,30 +266,30 @@ export default function TokenXRayScreen() {
                   })
                 }
               >
-                <Text style={S.btnPrimaryText}>Inspect Wallet Portfolio & Hygiene →</Text>
+                <Text style={S.btnPrimaryText}>View wallet holdings</Text>
               </Pressable>
             </View>
           ) : (
             <>
-              <MaterialIcons name="error-outline" size={40} color={C.red} />
+              <MaterialIcons name="error-outline" size={38} color={C.red} />
               <Text style={[S.body, { textAlign: 'center' }]}>
                 {xray.error instanceof Error
                   ? xray.error.message
-                  : 'Token not found on CoinGecko Solana DEX index.'}
+                  : 'No active Solana DEX pool found for this address.'}
               </Text>
               <Text style={S.mono}>{String(mint)}</Text>
               <Pressable
                 style={[S.btnGhost, { paddingHorizontal: 24 }]}
                 onPress={() => void xray.refetch()}
               >
-                <Text style={S.btnGhostText}>Retry</Text>
+                <Text style={S.btnGhostText}>Try again</Text>
               </Pressable>
             </>
           )}
         </View>
       ) : (
         <ScrollView contentContainerStyle={S.scroll}>
-          {/* Identity */}
+          {/* 1. Compact Header */}
           <View style={S.row}>
             {token.imageUrl ? (
               <Image source={{ uri: token.imageUrl }} style={styles.logo} />
@@ -292,141 +298,185 @@ export default function TokenXRayScreen() {
             )}
             <View style={{ flex: 1 }}>
               <Text style={S.h1} numberOfLines={1}>
-                {token.symbol}
+                {token.name}
               </Text>
               <Text style={S.dim} numberOfLines={1}>
-                {token.name} · {ellipsify(token.address, 6)}
+                {token.symbol} · {ellipsify(token.address, 5)}
               </Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={styles.price}>{formatUsdPrice(token.priceUsd)}</Text>
-              <Text style={S.label}>FDV ${formatCompactNumber(token.fdvUsd)}</Text>
+              <Text style={S.label}>Liq ${formatCompactNumber(token.reserveUsd)}</Text>
             </View>
           </View>
 
-          {/* Verdict */}
+          {/* 2. Decision Summary Strip */}
           <View style={[S.card, { borderColor: gradeColor(verdict.grade) }]}>
             <View style={S.between}>
-              <View style={{ flex: 1, gap: 4 }}>
+              <View style={{ flex: 1, gap: 3, paddingRight: 10 }}>
                 <Text style={[styles.grade, { color: gradeColor(verdict.grade) }]}>
-                  {verdict.grade.replace('_', ' ')}
+                  {humanGradeLabel(verdict.grade)}
                 </Text>
                 <Text style={S.body}>{verdict.headline}</Text>
               </View>
-              <View style={[styles.scoreRing, { borderColor: gradeColor(verdict.grade) }]}>
+              <View style={[styles.scoreBadge, { borderColor: gradeColor(verdict.grade) }]}>
                 <Text style={[styles.scoreNum, { color: gradeColor(verdict.grade) }]}>
                   {verdict.score}
                 </Text>
-                <Text style={styles.scoreOf}>/100</Text>
               </View>
             </View>
             <View style={styles.impactRow}>
-              <ImpactCell label="Est. impact on $100 buy" value={verdict.impact100UsdPct} />
-              <ImpactCell label="Est. impact on $1,000 buy" value={verdict.impact1000UsdPct} />
+              <ImpactCell label="Slippage on $100" value={verdict.impact100UsdPct} />
+              <ImpactCell label="Slippage on $1,000" value={verdict.impact1000UsdPct} />
             </View>
-            {token.gtScore != null && (
-              <Text style={S.label}>
-                CoinGecko GT Score {token.gtScore.toFixed(1)} blended with live Solana RPC authority & trade-tape forensics
-              </Text>
-            )}
           </View>
 
-          {/* Signals */}
-          <View style={S.card}>
-            <Text style={S.h2}>Risk & authority signals</Text>
-            {verdict.signals.map((sig) => (
-              <View key={sig.label} style={styles.signalRow}>
-                <View style={[styles.signalDot, { backgroundColor: levelColor(sig.level) }]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.signalTitle}>{sig.label}</Text>
-                  <Text style={S.dim}>{sig.detail}</Text>
-                </View>
-              </View>
-            ))}
-            {audit.data?.exists && (
-              <Text style={S.mono}>
-                On-chain: {audit.data.program} · decimals {audit.data.decimals ?? '?'} · mint auth{' '}
-                {audit.data.mintAuthority ? ellipsify(audit.data.mintAuthority, 4) : 'revoked'} · freeze{' '}
-                {audit.data.freezeAuthority ? ellipsify(audit.data.freezeAuthority, 4) : 'revoked'}
-              </Text>
-            )}
-          </View>
-
+          {/* 3. Price Chart */}
           <OhlcvChart
             candles={token.ohlcv}
             timeframe={timeframe}
+            volume24hUsd={token.volume24hUsd}
             onChangeTimeframe={setTimeframe}
           />
 
-          {/* Forensic On-Chain Trade Tape & Sell Pressure */}
-          {token.tradeForensics && (
+          {/* 4. Focused Sub-View Switcher (eliminates 6-card scroll fatigue) */}
+          <View style={styles.segment}>
+            {(
+              [
+                { key: 'checklist', label: 'Checklist' },
+                { key: 'orderflow', label: 'Recent trades' },
+                ...(!isWsol ? [{ key: 'swap', label: 'Quick swap' }] : []),
+              ] as { key: DetailTab; label: string }[]
+            ).map((item) => {
+              const active = panel === item.key
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => {
+                    void Haptics.selectionAsync()
+                    setPanel(item.key)
+                  }}
+                  style={[styles.segBtn, active && styles.segActive]}
+                >
+                  <Text style={[styles.segText, active && { color: C.text }]}>{item.label}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+
+          {/* Panel A: Checklist & Pools */}
+          {panel === 'checklist' && (
             <View style={S.card}>
-              <View style={S.between}>
-                <Text style={S.h2}>Forensic DEX trade tape</Text>
-                <Text style={S.label}>
-                  {token.tradeForensics.uniqueTraders} wallets / {token.tradeForensics.sampledTrades} swaps
-                </Text>
-              </View>
-
-              <View style={styles.pressureTrack}>
-                <View
-                  style={[
-                    styles.buyBar,
-                    {
-                      flex: Math.max(5, 100 - token.tradeForensics.sellPressurePct),
-                    },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.sellBar,
-                    {
-                      flex: Math.max(5, token.tradeForensics.sellPressurePct),
-                    },
-                  ]}
-                />
-              </View>
-
-              <View style={S.between}>
-                <Text style={{ color: C.green, fontSize: 12, fontWeight: '700' }}>
-                  Buys ${(token.tradeForensics.buyVolumeUsd || 0).toLocaleString()} (
-                  {(100 - token.tradeForensics.sellPressurePct).toFixed(0)}%)
-                </Text>
-                <Text style={{ color: C.red, fontSize: 12, fontWeight: '700' }}>
-                  Sells ${(token.tradeForensics.sellVolumeUsd || 0).toLocaleString()} (
-                  {token.tradeForensics.sellPressurePct.toFixed(0)}%)
-                </Text>
-              </View>
-
-              {token.tradeForensics.recentTrades.slice(0, 5).map((tr, idx) => (
-                <View key={`${tr.txHash}-${idx}`} style={styles.tradeRow}>
-                  <Text
-                    style={[
-                      styles.tradeSide,
-                      { color: tr.kind === 'buy' ? C.green : C.red },
-                    ]}
-                  >
-                    {tr.kind.toUpperCase()}
-                  </Text>
-                  <Text style={[S.body, { flex: 1 }]}>
-                    ${formatCompactNumber(tr.volumeUsd)} ({formatCompactNumber(tr.tokenAmount)}{' '}
-                    {token.symbol})
-                  </Text>
-                  <Text style={S.mono}>{tr.maker ? ellipsify(tr.maker, 4) : 'DEX'}</Text>
+              {verdict.signals.map((sig) => (
+                <View key={sig.label} style={styles.signalRow}>
+                  <View style={[styles.signalDot, { backgroundColor: levelColor(sig.level) }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.signalTitle}>{sig.label}</Text>
+                    <Text style={S.dim}>{sig.detail}</Text>
+                  </View>
                 </View>
               ))}
+
+              <View style={styles.divider} />
+              <StatRow label="24h DEX volume" value={`$${formatCompactNumber(token.volume24hUsd)}`} />
+              <StatRow label="Fully diluted value" value={`$${formatCompactNumber(token.fdvUsd)}`} />
+              {token.holdersCount != null && (
+                <StatRow label="Holders" value={token.holdersCount.toLocaleString()} />
+              )}
+              {audit.data?.exists && (
+                <StatRow
+                  label="Contract authorities"
+                  value={`Mint ${audit.data.mintAuthority ? 'active' : 'locked'} · Freeze ${audit.data.freezeAuthority ? 'active' : 'locked'}`}
+                />
+              )}
             </View>
           )}
 
-          {/* Native In-App Jupiter Quote & MWA Swap */}
-          {!isWsol && (
-            <View style={[S.card, { borderColor: '#253854' }]}>
+          {/* Panel B: Orderflow & Pools */}
+          {panel === 'orderflow' && (
+            <View style={S.card}>
+              {token.tradeForensics ? (
+                <>
+                  <View style={S.between}>
+                    <Text style={S.h2}>Last {token.tradeForensics.sampledTrades} swaps</Text>
+                    <Text style={S.label}>
+                      {token.tradeForensics.uniqueTraders} unique wallets
+                    </Text>
+                  </View>
+
+                  <View style={styles.pressureTrack}>
+                    <View
+                      style={[
+                        styles.buyBar,
+                        { flex: Math.max(4, 100 - token.tradeForensics.sellPressurePct) },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.sellBar,
+                        { flex: Math.max(4, token.tradeForensics.sellPressurePct) },
+                      ]}
+                    />
+                  </View>
+
+                  <View style={S.between}>
+                    <Text style={{ color: C.green, fontSize: 12, fontWeight: '700' }}>
+                      Bought ${formatCompactNumber(token.tradeForensics.buyVolumeUsd)} (
+                      {(100 - token.tradeForensics.sellPressurePct).toFixed(0)}%)
+                    </Text>
+                    <Text style={{ color: C.red, fontSize: 12, fontWeight: '700' }}>
+                      Sold ${formatCompactNumber(token.tradeForensics.sellVolumeUsd)} (
+                      {token.tradeForensics.sellPressurePct.toFixed(0)}%)
+                    </Text>
+                  </View>
+
+                  {token.tradeForensics.recentTrades.slice(0, 6).map((tr, idx) => (
+                    <View key={`${tr.txHash}-${idx}`} style={styles.tradeRow}>
+                      <Text
+                        style={[
+                          styles.tradeSide,
+                          { color: tr.kind === 'buy' ? C.green : C.red },
+                        ]}
+                      >
+                        {tr.kind === 'buy' ? 'Buy' : 'Sell'}
+                      </Text>
+                      <Text style={[S.body, { flex: 1 }]}>
+                        ${formatCompactNumber(tr.volumeUsd)} · {formatCompactNumber(tr.tokenAmount)}{' '}
+                        {token.symbol}
+                      </Text>
+                      <Text style={S.mono}>{tr.maker ? ellipsify(tr.maker, 4) : 'DEX'}</Text>
+                    </View>
+                  ))}
+                </>
+              ) : (
+                <Text style={S.dim}>No recent swaps recorded on the primary DEX pool.</Text>
+              )}
+
+              {token.topPools.length > 0 && (
+                <>
+                  <View style={styles.divider} />
+                  <Text style={S.label}>Active pools</Text>
+                  {token.topPools.slice(0, 3).map((p) => (
+                    <View key={p.address} style={S.between}>
+                      <Text style={S.body} numberOfLines={1}>
+                        {p.name}
+                      </Text>
+                      <Text style={S.dim}>${formatCompactNumber(p.reserveUsd)} depth</Text>
+                    </View>
+                  ))}
+                </>
+              )}
+            </View>
+          )}
+
+          {/* Panel C: Quick Swap */}
+          {panel === 'swap' && !isWsol && (
+            <View style={S.card}>
               <View style={S.between}>
-                <View>
-                  <Text style={styles.jupBadge}>IN-APP MWA SWAP · JUPITER ROUTER</Text>
-                  <Text style={S.h2}>Quick Buy {token.symbol}</Text>
-                </View>
-                <Text style={S.label}>{isDevnet ? 'Devnet Sim Mode' : 'Mainnet Live'}</Text>
+                <Text style={S.h2}>Swap SOL to {token.symbol}</Text>
+                <Text style={S.label}>
+                  {isDevnet ? 'Devnet test · Jupiter quote' : 'Jupiter router'}
+                </Text>
               </View>
 
               <View style={S.row}>
@@ -456,27 +506,26 @@ export default function TokenXRayScreen() {
               ) : jupQuote.data ? (
                 <View style={styles.quoteBox}>
                   <View style={S.between}>
-                    <Text style={S.dim}>Estimated receive</Text>
+                    <Text style={S.dim}>You receive</Text>
                     <Text style={[S.h2, { color: C.green }]}>
                       ≈ {formatCompactNumber(jupQuote.data.outAmountUi)} {token.symbol}
                     </Text>
                   </View>
                   <View style={S.between}>
-                    <Text style={S.label}>Best route</Text>
-                    <Text style={S.label}>{jupQuote.data.routeLabels.slice(0, 3).join(' → ')}</Text>
+                    <Text style={S.label}>Route</Text>
+                    <Text style={S.label}>{jupQuote.data.routeLabels.slice(0, 2).join(' → ')}</Text>
                   </View>
                   <View style={S.between}>
-                    <Text style={S.label}>Route price impact</Text>
+                    <Text style={S.label}>Price impact</Text>
                     <Text style={S.label}>
                       {jupQuote.data.priceImpactPct < 0.01
                         ? '<0.01%'
-                        : `${jupQuote.data.priceImpactPct.toFixed(2)}%`}{' '}
-                      · 1.0% max slippage
+                        : `${jupQuote.data.priceImpactPct.toFixed(2)}%`}
                     </Text>
                   </View>
                 </View>
               ) : (
-                <Text style={S.label}>Live Jupiter route quote temporarily unavailable.</Text>
+                <Text style={S.label}>Route quote unavailable right now.</Text>
               )}
 
               <Pressable
@@ -492,10 +541,10 @@ export default function TokenXRayScreen() {
                 ) : (
                   <Text style={S.btnPrimaryText}>
                     {!account
-                      ? `Connect MWA & Swap ${swapSolAmount} SOL`
+                      ? `Connect wallet to swap ${swapSolAmount} SOL`
                       : isDevnet
-                        ? `Sign ${swapSolAmount} SOL Swap Simulation (Devnet MWA)`
-                        : `Swap ${swapSolAmount} SOL → ${token.symbol} (Mainnet MWA)`}
+                        ? `Test ${swapSolAmount} SOL swap on Devnet`
+                        : `Swap ${swapSolAmount} SOL for ${token.symbol}`}
                   </Text>
                 )}
               </Pressable>
@@ -503,80 +552,51 @@ export default function TokenXRayScreen() {
               {lastSwapSig && (
                 <Pressable onPress={() => void Linking.openURL(getExplorerUrl(`tx/${lastSwapSig}`))}>
                   <Text style={[S.mono, { color: C.green }]}>
-                    ✓ Swap tx {ellipsify(lastSwapSig, 8)} — view on Solana Explorer ↗
+                    Confirmed {ellipsify(lastSwapSig, 8)} · View on Explorer ↗
                   </Text>
                 </Pressable>
               )}
             </View>
           )}
 
-          {/* Market depth */}
-          <View style={S.card}>
-            <Text style={S.h2}>DEX liquidity pools</Text>
-            <StatRow
-              label="Total DEX reserve"
-              value={`$${formatCompactNumber(token.reserveUsd)}`}
-            />
-            <StatRow label="24h DEX volume" value={`$${formatCompactNumber(token.volume24hUsd)}`} />
-            {token.holdersCount != null && (
-              <StatRow label="On-chain holders" value={token.holdersCount.toLocaleString()} />
-            )}
-            {token.topPools.map((p) => (
-              <View key={p.address} style={styles.poolRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.signalTitle} numberOfLines={1}>
-                    {p.name}
-                  </Text>
-                  <Text style={S.label}>
-                    {p.buys24h} buys / {p.sells24h} sells 24h
-                    {p.poolCreatedAt
-                      ? ` · created ${new Date(p.poolCreatedAt).toLocaleDateString()}`
-                      : ''}
-                  </Text>
-                </View>
-                <Text style={styles.signalTitle}>${formatCompactNumber(p.reserveUsd)}</Text>
-              </View>
-            ))}
-          </View>
-
-          {/* On-Chain Safety Receipt & Alerts */}
-          <View style={{ gap: 10 }}>
+          {/* Secondary Utility Actions (Clean vector icons, zero emoji clutter) */}
+          <View style={S.row}>
             <Pressable
-              style={[S.btnGhost, anchorMutation.isPending && { opacity: 0.6 }]}
+              style={[S.btnGhost, { flex: 1, flexDirection: 'row', gap: 6 }]}
+              onPress={() => void handleWatch()}
+            >
+              <MaterialIcons name="notifications-none" size={17} color={C.text} />
+              <Text style={S.btnGhostText}>Price alert</Text>
+            </Pressable>
+            <Pressable
+              style={[
+                S.btnGhost,
+                { flex: 1, flexDirection: 'row', gap: 6 },
+                anchorMutation.isPending && { opacity: 0.6 },
+              ]}
               disabled={anchorMutation.isPending}
               onPress={() => anchorMutation.mutate()}
             >
               {anchorMutation.isPending ? (
-                <ActivityIndicator color={C.green} />
+                <ActivityIndicator size="small" color={C.green} />
               ) : (
-                <Text style={[S.btnGhostText, { color: C.green }]}>
-                  {account
-                    ? `🛡️ Anchor Safety Audit Receipt on ${selectedCluster.name} (MWA)`
-                    : '🛡️ Connect Wallet & Anchor Safety Audit On-Chain'}
-                </Text>
+                <>
+                  <MaterialIcons name="verified" size={17} color={C.green} />
+                  <Text style={S.btnGhostText}>Save on-chain</Text>
+                </>
               )}
             </Pressable>
-            {lastAuditSig && (
-              <Pressable onPress={() => void Linking.openURL(getExplorerUrl(`tx/${lastAuditSig}`))}>
-                <Text style={[S.mono, { color: C.green }]}>
-                  ✓ Audit receipt tx {ellipsify(lastAuditSig, 8)} — view on Explorer ↗
-                </Text>
-              </Pressable>
-            )}
-            <View style={S.row}>
-              <Pressable style={[S.btnGhost, { flex: 1 }]} onPress={() => void handleWatch()}>
-                <Text style={S.btnGhostText}>🔔 Watch & alert</Text>
-              </Pressable>
-              <Pressable style={[S.btnGhost, { flex: 1 }]} onPress={() => void handleShareReport()}>
-                <Text style={S.btnGhostText}>📤 Share X-Ray</Text>
-              </Pressable>
-            </View>
           </View>
 
+          {lastAuditSig && (
+            <Pressable onPress={() => void Linking.openURL(getExplorerUrl(`tx/${lastAuditSig}`))}>
+              <Text style={[S.mono, { color: C.green }]}>
+                Saved {ellipsify(lastAuditSig, 8)} on {selectedCluster.name} · Explorer ↗
+              </Text>
+            </Pressable>
+          )}
+
           <CoinGeckoAttribution />
-          <Text style={S.label}>
-            Not financial advice. Safety scores combine CoinGecko on-chain DEX data with live Solana RPC checks.
-          </Text>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -616,29 +636,41 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 6 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-  logo: { width: 48, height: 48, borderRadius: 24 },
+  logo: { width: 44, height: 44, borderRadius: 22 },
   price: { color: C.text, fontSize: 18, fontWeight: '800' },
-  grade: { fontSize: 20, fontWeight: '900', letterSpacing: 0.5 },
-  scoreRing: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
-    borderWidth: 5,
+  grade: { fontSize: 17, fontWeight: '800' },
+  scoreBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: C.cardAlt,
   },
-  scoreNum: { fontSize: 26, fontWeight: '900' },
-  scoreOf: { color: C.textDim, fontSize: 10, fontWeight: '700', marginTop: -4 },
+  scoreNum: { fontSize: 22, fontWeight: '900' },
   impactRow: { flexDirection: 'row', gap: 10 },
-  impactCell: { flex: 1, backgroundColor: C.cardAlt, borderRadius: 12, padding: 10, gap: 2 },
-  impactVal: { fontSize: 18, fontWeight: '800' },
+  impactCell: { flex: 1, backgroundColor: C.cardAlt, borderRadius: 10, padding: 10, gap: 2 },
+  impactVal: { fontSize: 16, fontWeight: '800' },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: C.cardAlt,
+    borderRadius: 12,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  segActive: { backgroundColor: '#1A2536' },
+  segText: { color: C.textDim, fontSize: 13, fontWeight: '700' },
   signalRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  signalDot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
-  signalTitle: { color: C.text, fontSize: 14, fontWeight: '700' },
+  signalDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  signalTitle: { color: C.text, fontSize: 14, fontWeight: '600' },
+  divider: { height: 1, backgroundColor: C.border, marginVertical: 4 },
   pressureTrack: {
     flexDirection: 'row',
-    height: 10,
-    borderRadius: 6,
+    height: 8,
+    borderRadius: 4,
     overflow: 'hidden',
     gap: 2,
   },
@@ -652,8 +684,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#172233',
   },
-  tradeSide: { width: 38, fontSize: 11, fontWeight: '800' },
-  jupBadge: { color: C.green, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  tradeSide: { width: 34, fontSize: 12, fontWeight: '700' },
   quoteBox: {
     backgroundColor: C.cardAlt,
     borderRadius: 12,
@@ -661,13 +692,5 @@ const styles = StyleSheet.create({
     gap: 5,
     borderWidth: 1,
     borderColor: C.border,
-  },
-  poolRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
   },
 })

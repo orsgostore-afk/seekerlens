@@ -608,19 +608,39 @@ export function computeSafetyVerdict(
     }
   }
 
-  const clamped = Math.max(5, Math.min(99, score))
+  const dangerSignals = signals.filter((s) => s.level === 'danger')
+  const warnSignals = signals.filter((s) => s.level === 'warn')
+
+  // Never output a 99/100 rubber-stamp score, and never call a token SAFE if a hard red flag fired
+  let clamped = Math.max(8, Math.min(94, score))
+  if (dangerSignals.length >= 2) {
+    clamped = Math.min(clamped, 46)
+  } else if (dangerSignals.length === 1) {
+    clamped = Math.min(clamped, 68)
+  } else if (warnSignals.length >= 2) {
+    clamped = Math.min(clamped, 82)
+  }
+
   const halfSideReserve = Math.max(token.reserveUsd * 0.5, 1)
   const impact100UsdPct = Math.min(99.9, (100 / halfSideReserve) * 100)
   const impact1000UsdPct = Math.min(99.9, (1000 / halfSideReserve) * 100)
 
   let grade: SafetyVerdict['grade'] = 'SAFE'
-  let headline = 'Strong liquidity, organic trade flow & clean mint controls'
+  let headline = 'Locked supply and deep DEX liquidity.'
   if (clamped < 48) {
     grade = 'HIGH_RISK'
-    headline = 'High rug/slippage risk — review red flags before signing'
+    headline = dangerSignals[0]
+      ? `${dangerSignals[0].label} — size down or avoid.`
+      : 'Thin liquidity or active creator authorities.'
   } else if (clamped < 72) {
     grade = 'CAUTION'
-    headline = 'Moderate risk — inspect liquidity depth & orderflow signals'
+    headline = dangerSignals[0]
+      ? `Solid base liquidity, but ${dangerSignals[0].label.toLowerCase()}.`
+      : warnSignals[0]
+        ? `${warnSignals[0].label} — check slippage before swapping.`
+        : 'Mixed liquidity and orderflow signals.'
+  } else if (warnSignals.length > 0) {
+    headline = `Locked mint controls and $${formatCompactNumber(token.reserveUsd)} pool depth.`
   }
 
   return {

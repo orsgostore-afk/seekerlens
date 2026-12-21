@@ -74,10 +74,10 @@ export default function PayScreen() {
     <SafeAreaView style={S.screen} edges={['top']}>
       <SeekerHeader />
       <ScrollView contentContainerStyle={S.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={S.h1}>Pay POS</Text>
+        <Text style={S.h1}>Checkout</Text>
         <Text style={S.dim}>
-          Price in local fiat, settle in SOL, USDC, or $SKR. Live multi-fiat rates & DEX liquidity clearance from
-          CoinGecko, signed via Mobile Wallet Adapter with Solana Pay reference tracking.
+          Price in local currency, settle on Solana. Live rates refresh every 30s with automatic on-chain payment
+          detection.
         </Text>
 
         <View style={styles.segment}>
@@ -87,8 +87,8 @@ export default function PayScreen() {
               style={[styles.segBtn, mode === k && styles.segActive]}
               onPress={() => setManualMode(k)}
             >
-              <Text style={[styles.segText, mode === k && { color: C.green }]}>
-                {k === 'charge' ? '🏪 Charge (merchant)' : '💳 Pay (customer)'}
+              <Text style={[styles.segText, mode === k && { color: C.text }]}>
+                {k === 'charge' ? 'Receive' : 'Send'}
               </Text>
             </Pressable>
           ))}
@@ -386,7 +386,7 @@ function ChargePanel({
                 onPress={() => onTestSelfCheckout(invoice.uri)}
               >
                 <Text style={[S.btnGhostText, { color: C.green }]}>
-                  ⚡ Test Customer Checkout on This Device →
+                  Preview customer checkout →
                 </Text>
               </Pressable>
             </>
@@ -509,7 +509,7 @@ function PayPanel({
             placeholderTextColor={C.textMute}
           />
           <Pressable style={S.btnGhost} onPress={() => router.push('/(tabs)/scan')}>
-            <Text style={S.btnGhostText}>📷 Open QR scanner</Text>
+            <Text style={S.btnGhostText}>Open camera scanner</Text>
           </Pressable>
           {parsed?.kind === 'invalid' && <Text style={{ color: C.red }}>{parsed.reason}</Text>}
         </View>

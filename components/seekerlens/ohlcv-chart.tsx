@@ -6,10 +6,12 @@ import { formatCompactNumber, formatUsdPrice, OhlcvCandle } from '@/services/coi
 export function OhlcvChart({
   candles,
   timeframe,
+  volume24hUsd,
   onChangeTimeframe,
 }: {
   candles: OhlcvCandle[]
   timeframe: 'minute' | 'hour' | 'day'
+  volume24hUsd?: number
   onChangeTimeframe: (tf: 'minute' | 'hour' | 'day') => void
 }) {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
@@ -109,11 +111,13 @@ export function OhlcvChart({
       </View>
 
       <View style={styles.footerRow}>
-        <Text style={styles.footerText}>Low: {formatUsdPrice(minVal)}</Text>
-        <Text style={styles.footerText}>
-          Vol: ${formatCompactNumber(activePoint.candle.volume)}
-        </Text>
-        <Text style={styles.footerText}>High: {formatUsdPrice(maxVal)}</Text>
+        <Text style={styles.footerText}>Low {formatUsdPrice(minVal)}</Text>
+        {typeof volume24hUsd === 'number' && volume24hUsd > 0 ? (
+          <Text style={styles.footerText}>24h vol ${formatCompactNumber(volume24hUsd)}</Text>
+        ) : (
+          <Text style={styles.footerText}>{candles.length} intervals</Text>
+        )}
+        <Text style={styles.footerText}>High {formatUsdPrice(maxVal)}</Text>
       </View>
     </View>
   )

@@ -157,16 +157,16 @@ export default function SeekerIdScreen() {
     <SafeAreaView style={S.screen} edges={['top']}>
       <SeekerHeader sgtVerified={Boolean(verification?.isSeekerGenesisHolder)} />
       <ScrollView contentContainerStyle={S.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={S.h1}>Seeker ID & Vault</Text>
+        <Text style={S.h1}>Wallet & Device</Text>
         <Text style={S.dim}>
-          Two-pronged cryptographic Seeker Genesis Token (SGT) + $SKR verification, live multi-token wallet hygiene
-          X-Ray, and your immutable on-chain receipt ledger.
+          Verify your Seeker Genesis Token, check token holdings for illiquid positions, and view past on-chain
+          receipts.
         </Text>
 
         {/* 1. Seeker Hardware & SGT Cryptographic Verification */}
         <View style={[S.card, styles.sgtCard]}>
           <View style={S.between}>
-            <Text style={styles.sgtEyebrow}>SOLANA MOBILE STACK · SIWS + TOKEN-2022</Text>
+            <Text style={styles.sgtEyebrow}>Device verification</Text>
             {verification?.signatureVerified && (
               <Text style={{ color: C.green, fontSize: 11, fontWeight: '800' }}>
                 {verification.tier.replace(/_/g, ' ')}
@@ -215,7 +215,7 @@ export default function SeekerIdScreen() {
                 onPress={() => airdropMutation.mutate()}
               >
                 <Text style={S.btnGhostText}>
-                  {airdropMutation.isPending ? 'Requesting…' : '💧 +0.5 Devnet SOL'}
+                  {airdropMutation.isPending ? 'Requesting…' : 'Request 0.5 Devnet SOL'}
                 </Text>
               </Pressable>
             )}

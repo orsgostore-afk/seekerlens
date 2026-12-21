@@ -56,10 +56,10 @@ export default function ScanScreen() {
       <SeekerHeader />
       <ScrollView contentContainerStyle={S.scroll}>
         <View style={{ gap: 4 }}>
-          <Text style={S.h1}>Scan before you buy</Text>
+          <Text style={S.h1}>Scan before you sign</Text>
           <Text style={S.dim}>
-            Point your camera at any Solana token QR, DEX link or Solana Pay request. SeekerLens X-Rays it with live
-            CoinGecko on-chain data before your wallet ever signs.
+            Point your camera at a token QR, DEX link, or payment request to check liquidity depth and mint controls
+            first.
           </Text>
         </View>
 
@@ -113,7 +113,7 @@ export default function ScanScreen() {
         </View>
 
         <View style={{ gap: 8 }}>
-          <Text style={S.label}>1-tap demo scans (no QR needed — perfect for emulator testing)</Text>
+          <Text style={S.label}>Quick examples</Text>
           <View style={styles.presetGrid}>
             {QUICK_SCAN_PRESETS.map((p) => (
               <Pressable

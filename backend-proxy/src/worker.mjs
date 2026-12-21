@@ -261,7 +261,7 @@ function parsePoolList(raw) {
   })
 }
 
-function summarizePoolTrades(rawTrades, reserveUsd = 0) {
+function summarizePoolTrades(rawTrades, targetMint, reserveUsd = 0) {
   const rows = rawTrades?.data || []
   if (!Array.isArray(rows) || rows.length === 0) {
     return null
@@ -277,10 +277,20 @@ function summarizePoolTrades(rawTrades, reserveUsd = 0) {
   const recentTrades = []
 
   const whaleThreshold = Math.max(1_000, reserveUsd > 0 ? reserveUsd * 0.005 : 2_500)
+  const mintLower = String(targetMint || '').toLowerCase()
 
   for (const item of rows.slice(0, 60)) {
     const a = item?.attributes || {}
-    const kind = a.kind === 'sell' ? 'sell' : 'buy'
+    const fromAddr = String(a.from_token_address || '').toLowerCase()
+    const toAddr = String(a.to_token_address || '').toLowerCase()
+    const kind =
+      toAddr === mintLower
+        ? 'buy'
+        : fromAddr === mintLower
+          ? 'sell'
+          : a.kind === 'sell'
+            ? 'sell'
+            : 'buy'
     const volUsd = Number(a.volume_in_usd || 0)
     const creator = a.tx_from_address || ''
     if (creator) uniqueWallets.add(creator)
@@ -296,15 +306,17 @@ function summarizePoolTrades(rawTrades, reserveUsd = 0) {
     }
 
     if (recentTrades.length < 10) {
+      const boughtTarget =
+        toAddr === mintLower || (toAddr !== mintLower && fromAddr !== mintLower && kind === 'buy')
       recentTrades.push({
         txHash: a.tx_hash || '',
         kind,
         volumeUsd: volUsd,
         tokenAmount: Number(
-          kind === 'buy' ? a.to_token_amount || 0 : a.from_token_amount || 0,
+          boughtTarget ? a.to_token_amount || 0 : a.from_token_amount || 0,
         ),
         priceUsd: Number(
-          kind === 'buy' ? a.price_to_in_usd || 0 : a.price_from_in_usd || 0,
+          boughtTarget ? a.price_to_in_usd || 0 : a.price_from_in_usd || 0,
         ),
         maker: creator,
         timestamp: a.block_timestamp || null,
@@ -440,7 +452,7 @@ async function handleTokenXRay(address, url, env) {
       }
     })
     .filter((p) => Boolean(p.address))
-    .sort((a, b) => b.reserveUsd + b.volume24hUsd * 0.5 - (a.reserveUsd + a.volume24hUsd * 0.5))
+    .sort((a, b) => b.volume24hUsd * 2 + b.reserveUsd * 0.25 - (a.volume24hUsd * 2 + a.reserveUsd * 0.25))
 
   const priceUsd = Number(mAttr.price_usd || 0)
   const reserveUsd = Number(mAttr.total_reserve_in_usd || topPools[0]?.reserveUsd || 0)
@@ -452,7 +464,14 @@ async function handleTokenXRay(address, url, env) {
   const fallbackRelPool = mRelPools[0]?.id
     ? String(mRelPools[0].id).replace(/^solana_/, '')
     : null
-  const activePool = topPools.find((p) => p.volume24hUsd > 0) || topPools[0]
+  const tokenSymUpper = String(mAttr.symbol || iAttr.symbol || '').toUpperCase()
+  const baseMatchedPool = topPools.find(
+    (p) =>
+      p.volume24hUsd > 1_000 &&
+      tokenSymUpper &&
+      p.name.toUpperCase().startsWith(`${tokenSymUpper} /`),
+  )
+  const activePool = baseMatchedPool || topPools.find((p) => p.volume24hUsd > 0) || topPools[0]
   const primaryPoolAddress = activePool?.address || fallbackRelPool || null
   let ohlcv = []
   let tradeForensics = null
@@ -487,7 +506,7 @@ async function handleTokenXRay(address, url, env) {
     }
 
     if (tradesRes.status === 'fulfilled') {
-      tradeForensics = summarizePoolTrades(tradesRes.value.data, reserveUsd)
+      tradeForensics = summarizePoolTrades(tradesRes.value.data, address, reserveUsd)
     }
   }
 
