@@ -12,6 +12,7 @@
     "ios": "expo run:ios",
     "lint": "expo lint --fix",
     "lint:check": "expo lint",
+    "postinstall": "node scripts/fix-android-agp9.mjs",
     "proxy": "node backend-proxy/src/node-server.mjs",
     "verify": "tsc --noEmit && eslint . && node scripts/verify-production.mjs",
     "verify:live": "node scripts/verify-production.mjs --live",
